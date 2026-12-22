@@ -1482,8 +1482,8 @@ class ResultViewModel2 : ViewModel() {
         val ctx = com.lagradost.cloudstream3.CloudStreamApp.context ?: return@acquireSingleLink
 
         // 1. نسخ الرابط للحافظة كاحتياط
-        val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(link.name, link.url))
+       // val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+       // clipboard.setPrimaryClip(android.content.ClipData.newPlainText(link.name, link.url))
 
         // 2. تجهيز الرابط والـ Headers لإرسالها إلى 1DM
         val headersBundle = android.os.Bundle().apply {
