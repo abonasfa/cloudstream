@@ -27,11 +27,13 @@ jobs:
           cache-read-only: false
 
       - name: Build Release APK
-        run: ./gradlew assembleStableRelease
+        run: ./gradlew assemblePrereleaseRelease
+        
 
       - name: Sign APK
         run: |
-          APK=$(ls app/build/outputs/apk/stable/release/*-unsigned.apk | head -n 1)
+          APK=$(ls app/build/outputs/apk/prerelease/release/*-unsigned.apk | head -n 1)
+
           keytool -genkeypair -v -keystore release.jks -alias mykey -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=CloudStream,O=Personal,C=SA"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           "$APKSIGNER" sign --ks release.jks --ks-pass pass:123456 --key-pass pass:123456 --out app-signed.apk "$APK"
