@@ -1472,49 +1472,63 @@ class ResultViewModel2 : ViewModel() {
                 showToast(R.string.play_episode_toast, Toast.LENGTH_SHORT)
             }
 
-            ACTION_DOWNLOAD_EPISODE -> {
-                val response = currentResponse ?: return
-                DownloadQueueManager.addToQueue(
-                    DownloadObjects.DownloadQueueItem(
-                        click.data,
-                        response.isMovie(),
-                        response.name,
-                        response.type,
-                        response.posterUrl,
-                        response.apiName,
-                        response.getId(),
-                        response.url,
-                    ).toWrapper()
-                )
-            }
+            ACTION_DOWNLOAD_EPISODE, ACTION_DOWNLOAD_MIRROR -> {
+    acquireSingleLink(
+        click.data,
+        LOADTYPE_INAPP_DOWNLOAD,
+        txt(R.string.episode_action_download_mirror)
+    ) { (result, index) ->
+        val link = result.links[index]
+        val ctx = com.lagradost.cloudstream3.CloudStreamApp.context ?: return@acquireSingleLink
 
-            ACTION_DOWNLOAD_MIRROR -> {
-                val response = currentResponse ?: return
-                acquireSingleLink(
-                    click.data,
-                    LOADTYPE_INAPP_DOWNLOAD,
-                    txt(R.string.episode_action_download_mirror)
-                ) { (result, index) ->
-                    DownloadQueueManager.addToQueue(
-                        DownloadObjects.DownloadQueueItem(
-                            click.data,
-                            response.isMovie(),
-                            response.name,
-                            response.type,
-                            response.posterUrl,
-                            response.apiName,
-                            response.getId(),
-                            response.url,
-                            listOf(result.links[index]),
-                            result.subs,
-                        ).toWrapper()
-                    )
-                    showToast(
-                        R.string.download_started,
-                        Toast.LENGTH_SHORT
-                    )
+        // 1. نسخ الرابط للحافظة كاحتياط
+        val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(link.name, link.url))
+
+        // 2. تجهيز الرابط والـ Headers لإرسالها إلى 1DM
+        val headersBundle = android.os.Bundle().apply {
+            if (link.referer.isNotBlank()) putString("Referer", link.referer)
+            link.headers.forEach { (k, v) -> putString(k, v) }
+        }
+
+        val idmPackages = listOf(
+            "idm.internet.download.manager.plus",
+            "idm.internet.download.manager",
+            "idm.internet.download.manager.adm.lite"
+        )
+
+        var opened = false
+        for (pkg in idmPackages) {
+            try {
+                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                    setDataAndType(android.net.Uri.parse(link.url), "video/*")
+                    setPackage(pkg)
+                    putExtra("extra_headers", headersBundle)
+                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-            }
+                ctx.startActivity(intent)
+                opened = true
+                break
+            } catch (_: Exception) { }
+        }
+
+        if (!opened) {
+            try {
+                val fallback = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                    setDataAndType(android.net.Uri.parse(link.url), "video/*")
+                    putExtra("extra_headers", headersBundle)
+                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                ctx.startActivity(fallback)
+            } catch (_: Exception) { }
+        }
+
+        showToast(
+            R.string.download_started,
+            Toast.LENGTH_SHORT
+        )
+    }
+}
 
             ACTION_RELOAD_EPISODE -> {
                 ioSafe {
