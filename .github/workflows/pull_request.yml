@@ -28,15 +28,16 @@ jobs:
 
       - name: Build Release APK
         run: ./gradlew assemblePrereleaseRelease
-        
 
       - name: Sign APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > release.jks
           APK=$(ls app/build/outputs/apk/prerelease/release/*-unsigned.apk | head -n 1)
-
-          keytool -genkeypair -v -keystore release.jks -alias mykey -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=CloudStream,O=Personal,C=SA"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
-          "$APKSIGNER" sign --ks release.jks --ks-pass pass:123456 --key-pass pass:123456 --out app-signed.apk "$APK"
+          "$APKSIGNER" sign --ks release.jks --ks-pass "pass:$KEYSTORE_PASS" --key-pass "pass:$KEYSTORE_PASS" --out app-signed.apk "$APK"
 
       - name: Upload Signed APK
         uses: actions/upload-artifact@v7
