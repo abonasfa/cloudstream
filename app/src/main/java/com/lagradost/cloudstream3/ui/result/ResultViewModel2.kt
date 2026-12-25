@@ -1220,60 +1220,8 @@ class ResultViewModel2 : ViewModel() {
         }
     }
 //تعديلي الى من الى ١٢٤٣
-         fun preloadAllEpisodes(episodes: List<ResultEpisode>) {
-        if (episodes.isEmpty()) return
-        ioSafe {
-            com.lagradost.cloudstream3.CommonActivity.showToast("جاري تجهيز روابط ${episodes.size} حلقة في الخلفية...", Toast.LENGTH_SHORT)
-            val allResults = mutableListOf<Pair<ResultEpisode, LinkLoadingResult>>()
-
-            for (ep in episodes) {
-                try {
-                    val res = loadLinks(
-                        ep,
-                        isVisible = false,
-                        sourceTypes = LOADTYPE_INAPP_DOWNLOAD,
-                        clearCache = false,
-                        isCasting = false
-                    )
-                    if (res.links.isNotEmpty()) {
-                        allResults.add(ep to res)
-                    }
-                } catch (_: Exception) { }
-            }
-
-            if (allResults.isEmpty()) {
-                com.lagradost.cloudstream3.CommonActivity.showToast("لم يتم العثور على روابط!", Toast.LENGTH_SHORT)
-                return@ioSafe
-            }
-
-            val sampleLinks = allResults.first().second.links
-            val options = sampleLinks.map { txt("${it.name} ${Qualities.getStringByInt(it.quality)}") }
-
-            postPopup(txt("اختر الجودة لتصدير جميع الحلقات إلى TXT"), options) { selectedIndex ->
-                val index = selectedIndex ?: return@postPopup
-                val chosen = sampleLinks.getOrNull(index) ?: return@postPopup
-
-                ioSafe {
-                    val matchedUrls = mutableListOf<String>()
-                    for ((_, linkRes) in allResults) {
-                        val match = linkRes.links.firstOrNull {
-                            it.name == chosen.name && it.quality == chosen.quality
-                        } ?: linkRes.links.firstOrNull {
-                            it.quality == chosen.quality
-                        } ?: linkRes.links.getOrNull(index)
-
-                        if (match != null && match.url.isNotBlank()) {
-                            matchedUrls.add(match.url)
-                        }
-                    }
-
-                    if (matchedUrls.isEmpty()) {
-                        com.lagradost.cloudstream3.CommonActivity.showToast("لا توجد روابط مطابقة للتصدير", Toast.LENGTH_SHORT)
-                        return@ioSafe
-                    }
-
-                    try {
-                        val ctx = com.lagradost.cloudstream3.CloudStreamApp.context ?: return@ioSafe
+         
+                                        val ctx = com.lagradost.cloudstream3.CloudStreamApp.context ?: return@ioSafe
                         val qualityName = Qualities.getStringByInt(chosen.quality).replace(" ", "")
                         val fileName = "CloudStream_${qualityName}_${System.currentTimeMillis() / 1000}.txt"
                         val content = matchedUrls.joinToString("\n")
@@ -1301,7 +1249,7 @@ class ResultViewModel2 : ViewModel() {
                 }
             }
         }
-    }
+}
 
 
             // أخذ قائمة الجودات من أول حلقة كعينة للاختيار منها
