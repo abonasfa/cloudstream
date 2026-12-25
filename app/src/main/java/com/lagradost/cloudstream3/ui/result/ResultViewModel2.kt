@@ -1220,14 +1220,12 @@ class ResultViewModel2 : ViewModel() {
         }
     }
 //تعديلي الى من الى ١٢٤٣
-     fun preloadAllEpisodes(episodes: List<ResultEpisode>) {
-        if (episodes.isEmpty()) return
          fun preloadAllEpisodes(episodes: List<ResultEpisode>) {
         if (episodes.isEmpty()) return
         ioSafe {
-            showToast("جاري تجهيز روابط ${episodes.size} حلقة في الخلفية...", Toast.LENGTH_SHORT)
+            com.lagradost.cloudstream3.CommonActivity.showToast("جاري تجهيز روابط ${episodes.size} حلقة في الخلفية...", Toast.LENGTH_SHORT)
             val allResults = mutableListOf<Pair<ResultEpisode, LinkLoadingResult>>()
-            
+
             for (ep in episodes) {
                 try {
                     val res = loadLinks(
@@ -1244,9 +1242,67 @@ class ResultViewModel2 : ViewModel() {
             }
 
             if (allResults.isEmpty()) {
-                showToast("لم يتم العثور على روابط!", Toast.LENGTH_SHORT)
+                com.lagradost.cloudstream3.CommonActivity.showToast("لم يتم العثور على روابط!", Toast.LENGTH_SHORT)
                 return@ioSafe
             }
+
+            val sampleLinks = allResults.first().second.links
+            val options = sampleLinks.map { txt("${it.name} ${Qualities.getStringByInt(it.quality)}") }
+
+            postPopup(txt("اختر الجودة لتصدير جميع الحلقات إلى TXT"), options) { selectedIndex ->
+                val index = selectedIndex ?: return@postPopup
+                val chosen = sampleLinks.getOrNull(index) ?: return@postPopup
+
+                ioSafe {
+                    val matchedUrls = mutableListOf<String>()
+                    for ((_, linkRes) in allResults) {
+                        val match = linkRes.links.firstOrNull {
+                            it.name == chosen.name && it.quality == chosen.quality
+                        } ?: linkRes.links.firstOrNull {
+                            it.quality == chosen.quality
+                        } ?: linkRes.links.getOrNull(index)
+
+                        if (match != null && match.url.isNotBlank()) {
+                            matchedUrls.add(match.url)
+                        }
+                    }
+
+                    if (matchedUrls.isEmpty()) {
+                        com.lagradost.cloudstream3.CommonActivity.showToast("لا توجد روابط مطابقة للتصدير", Toast.LENGTH_SHORT)
+                        return@ioSafe
+                    }
+
+                    try {
+                        val ctx = com.lagradost.cloudstream3.CloudStreamApp.context ?: return@ioSafe
+                        val qualityName = Qualities.getStringByInt(chosen.quality).replace(" ", "")
+                        val fileName = "CloudStream_${qualityName}_${System.currentTimeMillis() / 1000}.txt"
+                        val content = matchedUrls.joinToString("\n")
+
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                            val values = android.content.ContentValues().apply {
+                                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, fileName)
+                                put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
+                                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+                            }
+                            val uri = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                            if (uri != null) {
+                                ctx.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
+                            }
+                        } else {
+                            val dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+                            if (!dir.exists()) dir.mkdirs()
+                            java.io.File(dir, fileName).writeText(content)
+                        }
+
+                        com.lagradost.cloudstream3.CommonActivity.showToast("تم حفظ ${matchedUrls.size} رابط في Download باسم:\n$fileName", Toast.LENGTH_LONG)
+                    } catch (e: Exception) {
+                        com.lagradost.cloudstream3.CommonActivity.showToast("خطأ أثناء حفظ الملف: ${e.message}", Toast.LENGTH_LONG)
+                    }
+                }
+            }
+        }
+    }
+
 
             // أخذ قائمة الجودات من أول حلقة كعينة للاختيار منها
             val sampleLinks = allResults.first().second.links
