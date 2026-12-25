@@ -1220,37 +1220,33 @@ class ResultViewModel2 : ViewModel() {
         }
     }
 //تعديلي الى من الى ١٢٤٣
-         
-                                        val ctx = com.lagradost.cloudstream3.CloudStreamApp.context ?: return@ioSafe
-                        val qualityName = Qualities.getStringByInt(chosen.quality).replace(" ", "")
-                        val fileName = "CloudStream_${qualityName}_${System.currentTimeMillis() / 1000}.txt"
-                        val content = matchedUrls.joinToString("\n")
-
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                            val values = android.content.ContentValues().apply {
-                                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, fileName)
-                                put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
-                                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
-                            }
-                            val uri = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                            if (uri != null) {
-                                ctx.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
-                            }
-                        } else {
-                            val dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
-                            if (!dir.exists()) dir.mkdirs()
-                            java.io.File(dir, fileName).writeText(content)
-                        }
-
-                        com.lagradost.cloudstream3.CommonActivity.showToast("تم حفظ ${matchedUrls.size} رابط في Download باسم:\n$fileName", Toast.LENGTH_LONG)
-                    } catch (e: Exception) {
-                        com.lagradost.cloudstream3.CommonActivity.showToast("خطأ أثناء حفظ الملف: ${e.message}", Toast.LENGTH_LONG)
+     fun preloadAllEpisodes(episodes: List<ResultEpisode>) {
+        if (episodes.isEmpty()) return
+         fun preloadAllEpisodes(episodes: List<ResultEpisode>) {
+        if (episodes.isEmpty()) return
+        ioSafe {
+            showToast("جاري تجهيز روابط ${episodes.size} حلقة في الخلفية...", Toast.LENGTH_SHORT)
+            val allResults = mutableListOf<Pair<ResultEpisode, LinkLoadingResult>>()
+            
+            for (ep in episodes) {
+                try {
+                    val res = loadLinks(
+                        ep,
+                        isVisible = false,
+                        sourceTypes = LOADTYPE_INAPP_DOWNLOAD,
+                        clearCache = false,
+                        isCasting = false
+                    )
+                    if (res.links.isNotEmpty()) {
+                        allResults.add(ep to res)
                     }
-                }
+                } catch (_: Exception) { }
             }
-        }
-}
 
+            if (allResults.isEmpty()) {
+                showToast("لم يتم العثور على روابط!", Toast.LENGTH_SHORT)
+                return@ioSafe
+            }
 
             // أخذ قائمة الجودات من أول حلقة كعينة للاختيار منها
             val sampleLinks = allResults.first().second.links
