@@ -1219,7 +1219,28 @@ class ResultViewModel2 : ViewModel() {
             }
         }
     }
-
+//تعديلي الى من الى ١٢٤٣
+     fun preloadAllEpisodes(episodes: List<ResultEpisode>) {
+        if (episodes.isEmpty()) return
+        ioSafe {
+            showToast("جاري تجهيز روابط ${episodes.size} حلقة في الخلفية...", Toast.LENGTH_SHORT)
+            var count = 0
+            for (ep in episodes) {
+                try {
+                    loadLinks(
+                        ep,
+                        isVisible = false,
+                        sourceTypes = LOADTYPE_INAPP_DOWNLOAD,
+                        clearCache = false,
+                        isCasting = false
+                    )
+                    count++
+                } catch (_: Exception) { }
+            }
+            showToast("تم تجهيز روابط $count حلقة بنجاح! اضغط على أي حلقة الآن", Toast.LENGTH_LONG)
+        }
+     }
+     //من ١٢٢٢ الى ١٢٤٣ 
     private var currentLoadLinkJob: Job? = null
     private fun acquireSingleLink(
         result: ResultEpisode,
